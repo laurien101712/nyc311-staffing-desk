@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>311 Staffing Desk</title>
+<style>
+  :root { --ink:#1d2a33; --muted:#5b6b75; --line:#d9e1e6; --bg:#f6f8f9; --card:#fff;
+          --normal:#2e7d4f; --elevated:#b7791f; --surge:#c0392b; --accent:#1f4e79; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--accent); color:#fff; padding:18px 20px; }
+  header h1 { margin:0; font-size:22px; }
+  header p { margin:4px 0 0; opacity:.9; font-size:14px; }
+  main { max-width:1150px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:16px; margin-bottom:16px; }
+  .disclaimer { background:#fff7e0; border:1px solid #ecd9a0; border-radius:8px; padding:10px 14px; margin-bottom:16px; font-size:15px; font-weight:600; }
+  h2 { font-size:17px; margin:0 0 10px; }
+  .quick { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
+  button { font:inherit; border:1px solid var(--accent); background:#fff; color:var(--accent); border-radius:6px; padding:6px 10px; cursor:pointer; }
+  button.primary { background:var(--accent); color:#fff; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .ask { display:flex; gap:8px; }
+  .ask input { flex:1; min-width:0; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; }
+  #answer { white-space:pre-wrap; margin-top:12px; }
+  .q { color:var(--muted); font-style:italic; margin-top:14px; }
+  .ans-h { font-weight:700; color:var(--accent); border-bottom:1px solid var(--line); margin:12px 0 4px; padding-bottom:2px; white-space:normal; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .lvl { font-weight:700; padding:2px 8px; border-radius:10px; color:#fff; display:inline-block; white-space:nowrap; }
+  .Normal { background:var(--normal); } .Elevated { background:var(--elevated); } .Surge { background:var(--surge); } .Unknown { background:#777; }
+  .flag { color:var(--surge); font-weight:600; }
+  .tag { background:#e8f0ff; color:#1f3f8b; font-size:12px; padding:1px 6px; border-radius:4px; margin-left:4px; white-space:nowrap; }
+  .small { font-size:13px; color:var(--muted); }
+  .sources li { margin-bottom:4px; }
+  .err { color:var(--surge); }
+  .table-wrap { overflow-x:auto; }
+  details { border-top:1px solid var(--line); padding:6px 0; }
+  summary { cursor:pointer; font-weight:600; }
+  details table { font-size:13px; margin-top:6px; }
+  .facts span { display:inline-block; margin-right:14px; }
+  @media (max-width:600px) { main { padding:12px 16px; } .ask { flex-direction:column; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>311 Staffing Desk</h1>
+  <p>Daily staffing decision support for NYC 311 phone queues: today's weather, the team Sheet and a model built from 3 million 311 phone requests (2023-2025), checked against the Decision Policy.</p>
+</header>
+<main>
+  <div class="disclaimer">Sheet values are fictional. AI can make mistakes; a person makes the final decision by 07:30.</div>
+
+  <div class="card">
+    <h2>Ask</h2>
+    <div class="quick">
+      <button data-q="What is today's staffing plan?">Today's plan</button>
+      <button data-q="Why is Heat & Hot Water at that level?">Why is Heat at that level?</button>
+      <button data-q="What if it rains 30 mm today?">What if 30 mm rain today?</button>
+      <button data-q="What if it is 5 C today?">What if it is 5 °C?</button>
+      <button data-q="Which queue had the most days above its p90 in 2025, and how does that compare with 2023?">Busiest queue in 2025?</button>
+    </div>
+    <div class="ask">
+      <input id="question" placeholder="Ask a question, e.g. Why is Parking at Normal?" maxlength="1000">
+      <button class="primary" id="askBtn">Ask</button>
+    </div>
+    <div id="status" class="small"></div>
+    <div id="answer"></div>
+  </div>
+
+  <div class="card">
+    <h2>Today's plan, as computed by code <span class="small" id="planTime"></span></h2>
+    <p class="small">Recomputed from live data every time you ask. <button id="refreshBtn">Refresh now</button></p>
+    <div id="planErrors"></div>
+    <p id="planSummary" style="font-weight:600"></p>
+    <div id="facts" class="small facts"></div>
+    <div class="table-wrap"><table id="planTable"></table></div>
+    <h2 style="margin-top:16px">Working for every row</h2>
+    <div id="working"></div>
+  </div>
+
+  <div class="card">
+    <h2>Where every number comes from</h2>
+    <ul class="sources small" id="sources"></ul>
+    <details><summary>Decision Policy (as applied by code)</summary><pre id="policyText" class="small" style="white-space:pre-wrap"></pre></details>
+  </div>
+</main>
+
+<script src="policy.js"></script>
+<script>
+// ============================================================
+// CONFIG - the only lines you need to edit
+// ============================================================
+const WORKER_URL  = "https://nyc311-staffing-desk.lwiavery.workers.dev";   // your Cloudflare Worker address
+const SUMMARY_URL = "tool_summary.json";                                    // big-data summary, stored once, in this folder
+const LAT = 40.779, LON = -73.9692;                                         // Central Park (same point as the model's weather)
+const WX_URL = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}` +
+  `&daily=temperature_2m_max,precipitation_sum,snowfall_sum&timezone=America%2FNew_York&past_days=92&forecast_days=1`;
+const TZ = "America/New_York";
+
+let chatHistory = [];   // for follow-up questions
+
+// ============================================================
+// 1. FETCH - every source, fresh, at the moment of each question
+// ============================================================
+async function getJSON(url, opts) {
+  const r = await fetch(url, { cache: "no-store", ...opts });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || data.error) throw new Error(data.error || `${url} returned ${r.status}`);
+  return data;
+}
+
+// Small CSV parser that copes with quotes and commas inside values
+function parseCSV(text) {
+  const rows = []; let row = [], cell = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (q) { if (ch === '"' && text[i+1] === '"') { cell += '"'; i++; } else if (ch === '"') q = false; else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ",") { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i+1] === "\n") i++; row.push(cell); rows.push(row); row = []; cell = ""; }
+    else cell += ch;
+  }
+  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  const header = rows.shift().map(h => h.trim());
+  return rows.filter(r => r.some(c => c.trim() !== "")).map(r => Object.fromEntries(header.map((h, i) => [h, (r[i] || "").trim()])));
+}
+
+const nyToday = d => new Intl.DateTimeFormat("en-CA", { timeZone: TZ, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
+
+async function fetchAll() {
+  const out = { errors: [] };
+  out.now = new Date();
+  out.summary = await getJSON(SUMMARY_URL);
+
+  if (/YOUR-/.test(WORKER_URL)) out.errors.push("WORKER_URL is not set in index.html, so the Sheet cannot be read. No plan can be made without it.");
+  else try {
+    const s = await getJSON(`${WORKER_URL}/sheet`);
+    out.sheet = parseCSV(s.csv); out.sheetTime = s.fetched_at;
+  } catch (e) { out.errors.push(`Team Sheet could not be read: ${e.message}. No plan can be made without it.`); }
+
+  try {
+    const w = await getJSON(WX_URL);
+    const t = w.daily.time;
+    out.weather = { url: WX_URL, fetched_at: new Date().toISOString(), grid: [w.latitude, w.longitude],
+      days: t.map((d, i) => ({ date: d, temp_max_c: w.daily.temperature_2m_max[i],
+                               precipitation_mm: w.daily.precipitation_sum[i], snowfall_cm: w.daily.snowfall_sum[i] })) };
+    out.weather.today = nyToday(out.now);
+    if (!t.includes(out.weather.today)) { out.errors.push(`Open-Meteo did not return today's date (${out.weather.today}) for New York.`); out.weather = null; }
+  } catch (e) { out.errors.push(`Weather forecast could not be read: ${e.message}. No forecast can be made without it.`); }
+  return out;
+}
+
+// ============================================================
+// 2. COMPUTE - the Decision Policy is in policy.js (code, not the AI)
+// ============================================================
+const plan = (d, hyp) => Policy.computePlan({ summary: d.summary, sheetRows: d.sheet, sheetFetchedAt: d.sheetTime,
+                                              weather: d.weather, now: d.now, hyp });
+
+// ============================================================
+// 3. SHOW the working
+// ============================================================
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+const f1 = x => x == null || !isFinite(x) ? "n/a" : (Math.round(x * 10) / 10).toLocaleString("en-US");
+const fmtTime = iso => iso ? new Date(iso).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: TZ }) + " NY" : "";
+const DOT = { Normal: "🟢", Elevated: "🟠", Surge: "🔴" };
+const addLevelDots = l => l.replace(/(^|[:→(]\s*|\b(?:at|to|is|are|stays?|remains?|moves?|goes|go|from)\s+)(Normal|Elevated|Surge)\b(?!\s+(?:line|threshold|level))/g,
+  (m, pre, w) => `${pre}${DOT[w]} ${w}`);
+const fmtAnswer = t => esc(t).split("\n").map(line => {
+  let l = line.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/^#+\s*/, "");
+  const plain = l.replace(/<\/?strong>/g, "").trim();
+  const isHeading = plain.length <= 70 && !/[.!?]$/.test(plain) && (/^[A-Z][^.!?]*:$/.test(plain) || /^<strong>[^<]+<\/strong>:?$/.test(l.trim()));
+  return isHeading ? `<div class="ans-h">${plain.replace(/:$/, "")}</div>` : addLevelDots(l);
+}).join("\n").replace(/<\/div>\n/g, "</div>");
+
+function render(d, p) {
+  document.getElementById("policyText").textContent = Policy.POLICY_TEXT;
+  document.getElementById("planErrors").innerHTML = d.errors.map(e => `<p class="err">⚠ ${esc(e)}</p>`).join("") +
+    (p && p.flags.length ? p.flags.map(f => `<p class="err">⚠ ${esc(f)}</p>`).join("") : "") +
+    (p && p.uses_rehearsal ? `<p class="flag">This plan uses REHEARSAL override values from the Sheet.</p>` : "");
+  renderSources(d);
+  if (!p) { document.getElementById("planTable").innerHTML = ""; document.getElementById("working").innerHTML = ""; document.getElementById("facts").innerHTML = ""; document.getElementById("planSummary").textContent = ""; return; }
+  document.getElementById("planTime").textContent = `(computed ${fmtTime(p.computed_at)})`;
+  document.getElementById("planSummary").textContent = p.summary.summary_line;
+  const w = p.weather_used;
+  document.getElementById("facts").innerHTML = `
+    <span><strong>Today:</strong> ${esc(p.today)} ${esc(Policy.dowName(p.today))}</span>
+    <span><strong>Federal holiday:</strong> ${p.holiday.is_holiday ? "yes" + (p.holiday.name ? " (" + esc(p.holiday.name) + ")" : "") : "no"}</span>
+    <span><strong>temp_max:</strong> ${f1(w.temp_max_c)} °C</span>
+    <span><strong>Rain today:</strong> ${f1(w.precipitation_mm)} mm</span>
+    <span><strong>Rain yesterday:</strong> ${f1(w.precip_yesterday_mm)} mm</span>
+    <span><strong>Snow:</strong> ${f1(w.snowfall_cm)} cm</span>
+    <span><strong>Cross-skilled hours moved:</strong> ${p.summary.cross_skilled_hours_moved} h</span>
+    <span><strong>Overtime pool:</strong> ${p.ot_pool.used} of ${p.ot_pool.total} h used</span>`;
+  const head = `<tr><th>Queue</th><th>Level</th><th class="n">Forecast requests</th><th class="n">p75 / p90</th><th class="n">Paid hours required</th>
+    <th class="n">Rostered hours</th><th class="n">Shortfall</th><th class="n">Cross-skilled hours</th><th class="n">Overtime</th><th class="n">Callbacks deferred</th><th>Action and flags</th></tr>`;
+  const body = p.rows.map(r => `<tr>
+    <td><strong>${esc(r.queue)}</strong>${r.rehearsal.length ? '<span class="tag">rehearsal</span>' : ""}</td>
+    <td><span class="lvl ${r.levelName}">${DOT[r.levelName] || ""} ${esc(r.levelName)}</span>${r.level_overrides && r.level_overrides.length ? `<br><span class="small">${esc(r.level_overrides.join("; "))}</span>` : ""}</td>
+    <td class="n">${f1(r.requests)}</td><td class="n">${r.p75 ?? ""} / ${r.p90 ?? ""}</td>
+    <td class="n">${f1(r.required_hours)}</td><td class="n">${f1(r.rostered_hours)}</td>
+    <td class="n">${r.shortfall_raw == null ? "n/a" : f1(r.shortfall_raw)}</td>
+    <td class="n">${r.received_hours ? "+" + r.received_hours : r.given_hours ? "−" + r.given_hours : (r.computable ? 0 : "")}</td><td class="n">${r.ot_hours ?? ""}</td>
+    <td class="n">${r.deferred_callbacks ?? ""}</td>
+    <td>${esc(r.action || "")}${r.flags.map(f => `<br><span class="flag">${esc(f)}</span>`).join("")}${r.needs_human && !r.flags.length ? '<br><span class="flag">needs human review</span>' : ""}</td></tr>`).join("");
+  document.getElementById("planTable").innerHTML = head + body;
+  document.getElementById("working").innerHTML = p.rows.map(r => `<details><summary>${esc(r.queue)} - ${esc(r.levelName)}${r.needs_human ? " - needs human review" : ""}</summary>
+    <table><tr><th>Item</th><th>Value</th><th>Source</th><th>As of</th><th>Note</th></tr>
+    ${r.working.map(x => `<tr><td>${esc(x.item)}</td><td>${esc(x.value)}</td><td>${esc(x.source)}</td><td>${esc(fmtTime(x.time))}</td><td>${esc(x.note)}</td></tr>`).join("")}</table>
+    <table><tr><th>Forecast term</th><th class="n">Value</th><th class="n">Coefficient</th><th class="n">Multiplier</th></tr>
+    ${(r.forecast_terms || []).map(t => `<tr><td>${esc(t.term)}</td><td class="n">${esc(t.value)}</td><td class="n">${t.coef == null ? "" : t.coef.toFixed(5)}</td><td class="n">${t.multiplier == null ? "n/a" : "x" + t.multiplier}</td></tr>`).join("")}</table>
+    <p class="small">Multipliers come from the big-data summary (source: tool_summary.json, generated ${esc(fmtTime(d.summary.generated_at_utc))}). Forecast = product of multipliers x recent_level_correction.</p></details>`).join("");
+}
+
+function renderSources(d) {
+  const s = d.summary;
+  document.getElementById("sources").innerHTML = `
+    <li><strong>Team Sheet</strong> (via the Worker): read ${esc(fmtTime(d.sheetTime)) || "n/a"}. Values are fictional.</li>
+    <li><strong>Weather forecast:</strong> Open-Meteo forecast API (CC BY 4.0), Central Park, daily temp_max, precipitation, snowfall, past 92 days + today. Fetched ${esc(fmtTime(d.weather && d.weather.fetched_at)) || "n/a"}.
+        ${d.weather ? `Grid point ${esc(d.weather.grid.join(", "))}. <a href="${esc(d.weather.url)}" target="_blank" rel="noopener">Open the exact request</a>` : ""}<br>
+        <em>Note:</em> the model was fitted on Open-Meteo's historical (reanalysis) weather; today's values are a forecast from a different model, so they are not identical sources.</li>
+    <li><strong>Big-data summary:</strong> <a href="${SUMMARY_URL}" target="_blank">tool_summary.json</a>, generated ${esc(fmtTime(s.generated_at_utc))}: ${esc(s.model.type)}, fitted on ${esc(s.model.coefficients_fitted_on)}; thresholds from ${esc(s.model.thresholds_and_day_of_week_means_from)}. Built from 3,009,745 NYC 311 phone service requests (NYC Open Data, erm2-nwe9). Contains no raw rows.</li>
+    <li><strong>Settings:</strong> ${s.wfm_settings.calls_per_request} calls per request, ${s.wfm_settings.handle_time_min} min handle time, occupancy ${s.wfm_settings.occupancy}, shrinkage ${s.wfm_settings.shrinkage}, cross-skilled donors give up to ${Math.round(Policy.POLICY.DONOR_SHARE * 100)}% of spare hours in ${Policy.POLICY.REALLOC_STEP_HOURS}-hour blocks, overtime pool ${Policy.POLICY.OT_POOL_HOURS} h/day in ${Policy.POLICY.OT_STEP_HOURS}-hour steps.</li>`;
+}
+
+// ============================================================
+// 4. ASK - fetch fresh, compute, then let the AI explain
+// ============================================================
+function summaryFacts(s) {
+  const m = s.model;
+  return { wfm_settings: s.wfm_settings,
+    model: { type: m.type, level_year: m.level_year, coefficients_fitted_on: m.coefficients_fitted_on, first_cold_snap_rule: m.first_cold_snap_rule,
+             recent_level_correction_note: m.recent_level_correction_note, test_mape_from: m.test_mape_from, weather_source: m.weather_source,
+             days_above_p90_note: m.days_above_p90_note, effects_note: m.effects_note },
+    queues: s.queues.map(q => ({ queue: q.queue, thresholds_daily_requests: q.thresholds_daily_requests, recent_level_correction: q.recent_level_correction,
+      mean_daily_requests_by_day_of_week: q.mean_daily_requests_by_day_of_week, test_mape: q.test_mape,
+      days_above_p90_by_year: q.days_above_p90_by_year, effects: q.effects_plain_language.map(e => e.sentence) })) };
+}
+
+function slimPlan(p) {
+  return { summary: p.summary, computed_at: p.computed_at, today: p.today, holiday: p.holiday, weather_used: p.weather_used, ot_pool: p.ot_pool,
+    defer_limit: p.defer_limit, flags: p.flags, uses_rehearsal: p.uses_rehearsal, uses_hypothetical: p.uses_hypothetical, hypothetical: p.hypothetical,
+    rows: p.rows.map(r => ({ queue: r.queue, level: r.levelName, base_level: r.base_level, level_overrides: r.level_overrides,
+      forecast_requests: r.requests, model_requests: r.model_requests, recent_level_correction: r.correction, p75: r.p75, p90: r.p90,
+      required_hours: r.required_hours, rostered_hours: r.rostered_hours, shortfall_hours: r.shortfall_raw, shortfall_pct: r.shortfall_pct,
+      priority_tier: r.priority_tier, priority_rank: r.priority_rank, cross_skilled_received: r.received_hours, cross_skilled_given: r.given_hours,
+      transfers_in: r.transfers_in, transfers_out: r.transfers_out, shortfall_after_reallocation: r.shortfall_after_realloc,
+      max_ot_hours: r.max_ot_hours, ot_rank: r.ot_rank, ot_hours: r.ot_hours,
+      callback_backlog: r.callback_backlog, deferrable: r.deferrable, deferred_callbacks: r.deferred_callbacks, uncovered_hours: r.uncovered_hours,
+      action: r.action, notes: r.notes, flags: r.flags, needs_human_review: r.needs_human, rehearsal: r.rehearsal, hypothetical: r.hypothetical,
+      forecast_terms: r.forecast_terms, working: r.working.map(x => ({ item: x.item, value: x.value, source: x.source, note: x.note })) })) };
+}
+
+async function ask(question) {
+  const btns = document.querySelectorAll("button"); btns.forEach(b => b.disabled = true);
+  const status = document.getElementById("status"), answer = document.getElementById("answer");
+  try {
+    status.textContent = "Reading the Sheet and today's weather…";
+    const d = await fetchAll();
+    if (!d.sheet || !d.weather) { render(d, null); throw new Error(d.errors[0] || "A source failed."); }
+    const p = plan(d);
+    render(d, p);
+    if (!question) { status.textContent = ""; return; }
+
+    const context = { policy_text: Policy.POLICY_TEXT, plan: slimPlan(p), summary_facts: summaryFacts(d.summary), source_errors: d.errors,
+      sources: { sheet: { fetched: d.sheetTime, note: "fictional values" },
+                 weather: { name: "Open-Meteo forecast API", fetched: d.weather.fetched_at, grid: d.weather.grid },
+                 summary: { name: "tool_summary.json", generated: d.summary.generated_at_utc } },
+      now_local: fmtTime(d.now.toISOString()) };
+    const hyp = Policy.parseWhatIf(question);
+    if (hyp) context.hypothetical = { assumption: hyp, plan: slimPlan(plan(d, hyp)) };
+
+    status.textContent = hyp ? "What-if recomputed by code. Asking the AI to explain…" : "Asking the AI to explain…";
+    const res = await getJSON(`${WORKER_URL}/ask`, { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, context, history: chatHistory }) });
+    chatHistory.push({ role: "user", content: question }, { role: "assistant", content: res.answer });
+    chatHistory = chatHistory.slice(-6);
+    const cut = res.stop_reason === "max_tokens" ? `<p class="err">⚠ This answer was cut short (length limit). Ask a narrower question.</p>` : "";
+    answer.innerHTML = `<div class="q">${esc(question)}</div>` + fmtAnswer(res.answer) + cut + (answer.innerHTML ? "<hr>" + answer.innerHTML : "");
+    status.textContent = res.usage ? `Model ${res.model} · ${res.usage.input_tokens} tokens in, ${res.usage.output_tokens} out` : "";
+  } catch (e) {
+    status.innerHTML = `<span class="err">⚠ ${esc(e.message)}</span>`;
+  } finally { btns.forEach(b => b.disabled = false); }
+}
+
+document.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { document.getElementById("question").value = b.dataset.q; ask(b.dataset.q); });
+document.getElementById("askBtn").onclick = () => { const q = document.getElementById("question").value.trim(); if (q) ask(q); };
+document.getElementById("question").addEventListener("keydown", e => { if (e.key === "Enter") document.getElementById("askBtn").click(); });
+document.getElementById("refreshBtn").onclick = () => ask(null);
+ask(null);   // show the live plan on load
+</script>
+</body>
+</html>
