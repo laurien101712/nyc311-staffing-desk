@@ -1,0 +1,1695 @@
+{
+  "generated_at_utc": "2026-12-15T19:33:55+00:00",
+  "description": "Daily NYC 311 PHONE service-request forecasting model per contact-centre queue. Volumes are service requests per day, not calls; multiply by calls_per_request for calls.",
+  "wfm_settings": {
+    "calls_per_request": 16.7,
+    "calls_per_request_source": "average of FY24 (16.38) and FY25 (16.95) published 311 calls per phone request = 16.665, rounded to 16.7; call totals supplied by user",
+    "handle_time_min": 5,
+    "occupancy": 0.75,
+    "shrinkage": 0.3,
+    "service_level": {
+      "target_pct": 80,
+      "answer_within_seconds": 30
+    }
+  },
+  "model": {
+    "type": "Poisson regression (log link), one model per queue, with a separate level per year",
+    "formula": "expected_daily_requests = exp(intercept + year_level[level_year] + day_of_week[weekday] + month[month] + federal_holiday * is_federal_holiday + temp_max_c * temp_max_c + precipitation_mm * precipitation_mm + precipitation_lag1_mm * previous_day_precipitation_mm + snowfall_cm * snowfall_cm + first_cold_snap * in_first_cold_snap) * recent_level_correction",
+    "level_year": "2025",
+    "level_year_note": "Forecasts for future dates use the latest fitted year level (2025). year_level for other years is included for reference only.",
+    "booleans": "is_federal_holiday and in_first_cold_snap are 1 or 0",
+    "weather_units": {
+      "temp_max_c": "degC",
+      "precipitation_mm": "mm",
+      "snowfall_cm": "cm"
+    },
+    "first_cold_snap_rule": "first day on or after 1 October each year with temp_max_c < 12.8 (55 degF), plus the following 6 days",
+    "federal_holidays": "US federal holidays on observed dates (pandas USFederalHolidayCalendar)",
+    "coefficients_fitted_on": "all clean days 2023-01-02 to 2025-12-31",
+    "recent_level_correction_note": "Per-queue multiplier = actual / model-predicted phone requests over the last 8 weeks of data (2025-11-06 to 2025-12-31), with the model at the 2025 level. It adjusts forecasts to the most recent volume level, e.g. 0.60 = recent volume is running at 60% of what the model expects for 2025 as a whole (as with Parking's late-2025 drop). It assumes the recent shift persists. It was measured in November-December, so for seasonal queues it may partly reflect that winter rather than a lasting change. It is NOT included in test_mape. Set it to 1.0 to switch it off.",
+    "test_mape_from": "year-level model fitted on 2023-2024 and tested on 2025 using the 2024 year level (the 2025 level is not known in advance), with actual 2025 weather, without the recent-level correction; naive = same queue 364 days earlier. previous_trend_model_pct = the earlier straight-line-trend model, for reference.",
+    "thresholds_and_day_of_week_means_from": "actual daily requests, all clean days 2023-2025",
+    "days_above_p90_note": "days with actual phone requests strictly above the queue's p90 (p90 computed over all clean days 2023-2025); clean_days excludes suspected data-gap days",
+    "effects_note": "% change in expected daily requests from the year-level model fitted on 2023-2025, holding the other factors fixed; 95% range from quasi-Poisson standard errors",
+    "weather_source": "Open-Meteo historical archive (reanalysis), grid point near Central Park"
+  },
+  "queues": [
+    {
+      "queue": "1. Heat & Hot Water",
+      "coefficients": {
+        "intercept": 6.23807769,
+        "year_level": {
+          "2023": 0.0,
+          "2024": 0.45572691,
+          "2025": 0.30218446
+        },
+        "day_of_week": {
+          "Monday": 0.0,
+          "Tuesday": -0.08621439,
+          "Wednesday": -0.1297079,
+          "Thursday": -0.08475649,
+          "Friday": -0.13397216,
+          "Saturday": -0.3666664,
+          "Sunday": -0.35954551
+        },
+        "month": {
+          "January": 0.0,
+          "February": -0.17084914,
+          "March": -0.05418793,
+          "April": 0.05517238,
+          "May": -0.10774689,
+          "June": 0.29762911,
+          "July": 0.40457149,
+          "August": 0.01531145,
+          "September": -0.00929569,
+          "October": 1.44140631,
+          "November": 1.30376408,
+          "December": 0.18082036
+        },
+        "federal_holiday": -0.25889452,
+        "temp_max_c": -0.09919091,
+        "precipitation_mm": -0.00083912,
+        "precipitation_lag1_mm": -0.00088575,
+        "snowfall_cm": -0.04737665,
+        "first_cold_snap": 0.29257633
+      },
+      "recent_level_correction": 0.87,
+      "thresholds_daily_requests": {
+        "p50": 102.0,
+        "p75": 289.0,
+        "p90": 628.0
+      },
+      "mean_daily_requests_by_day_of_week": {
+        "Monday": 251.3,
+        "Tuesday": 253.4,
+        "Wednesday": 239.3,
+        "Thursday": 244.4,
+        "Friday": 239.8,
+        "Saturday": 195.7,
+        "Sunday": 187.0
+      },
+      "test_mape": {
+        "model_pct": 45.19,
+        "naive_pct": 55.3,
+        "model_beats_naive": true,
+        "previous_trend_model_pct": 89.58,
+        "test_days_scored": 360
+      },
+      "days_above_p90_by_year": {
+        "2023": {
+          "days_above_p90": 18,
+          "clean_days": 365
+        },
+        "2024": {
+          "days_above_p90": 44,
+          "clean_days": 361
+        },
+        "2025": {
+          "days_above_p90": 47,
+          "clean_days": 365
+        }
+      },
+      "effects_plain_language": [
+        {
+          "factor": "Tuesday (vs Monday)",
+          "pct_change": -8.26,
+          "ci95_low": -16.85,
+          "ci95_high": 1.22,
+          "p_value": 0.0858,
+          "statistically_clear": false,
+          "sentence": "Tuesday (vs Monday): about 8% fewer requests (95% range -17% to +1%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Wednesday (vs Monday)",
+          "pct_change": -12.16,
+          "ci95_low": -20.49,
+          "ci95_high": -2.97,
+          "p_value": 0.0107,
+          "statistically_clear": true,
+          "sentence": "Wednesday (vs Monday): about 12% fewer requests (95% range -20% to -3%)."
+        },
+        {
+          "factor": "Thursday (vs Monday)",
+          "pct_change": -8.13,
+          "ci95_low": -16.76,
+          "ci95_high": 1.41,
+          "p_value": 0.0924,
+          "statistically_clear": false,
+          "sentence": "Thursday (vs Monday): about 8% fewer requests (95% range -17% to +1%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Friday (vs Monday)",
+          "pct_change": -12.54,
+          "ci95_low": -20.88,
+          "ci95_high": -3.31,
+          "p_value": 0.00883,
+          "statistically_clear": true,
+          "sentence": "Friday (vs Monday): about 13% fewer requests (95% range -21% to -3%)."
+        },
+        {
+          "factor": "Saturday (vs Monday)",
+          "pct_change": -30.7,
+          "ci95_low": -37.71,
+          "ci95_high": -22.9,
+          "p_value": 1.59e-11,
+          "statistically_clear": true,
+          "sentence": "Saturday (vs Monday): about 31% fewer requests (95% range -38% to -23%)."
+        },
+        {
+          "factor": "Sunday (vs Monday)",
+          "pct_change": -30.2,
+          "ci95_low": -37.29,
+          "ci95_high": -22.31,
+          "p_value": 4.79e-11,
+          "statistically_clear": true,
+          "sentence": "Sunday (vs Monday): about 30% fewer requests (95% range -37% to -22%)."
+        },
+        {
+          "factor": "Federal holiday (vs a normal day)",
+          "pct_change": -22.81,
+          "ci95_low": -33.39,
+          "ci95_high": -10.54,
+          "p_value": 0.000581,
+          "statistically_clear": true,
+          "sentence": "Federal holiday (vs a normal day): about 23% fewer requests (95% range -33% to -11%)."
+        },
+        {
+          "factor": "+10 mm rain the same day",
+          "pct_change": -0.84,
+          "ci95_low": -4.5,
+          "ci95_high": 2.97,
+          "p_value": 0.663,
+          "statistically_clear": false,
+          "sentence": "+10 mm rain the same day: about 1% fewer requests (95% range -4% to +3%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "+10 mm rain the day before",
+          "pct_change": -0.88,
+          "ci95_low": -4.15,
+          "ci95_high": 2.5,
+          "p_value": 0.605,
+          "statistically_clear": false,
+          "sentence": "+10 mm rain the day before: about 1% fewer requests (95% range -4% to +2%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "+1 cm snow",
+          "pct_change": -4.63,
+          "ci95_low": -7.73,
+          "ci95_high": -1.42,
+          "p_value": 0.00493,
+          "statistically_clear": true,
+          "sentence": "+1 cm snow: about 5% fewer requests (95% range -8% to -1%)."
+        },
+        {
+          "factor": "First cold snap week (vs other days at the same temperature)",
+          "pct_change": 33.99,
+          "ci95_low": 18.78,
+          "ci95_high": 51.14,
+          "p_value": 1.93e-06,
+          "statistically_clear": true,
+          "sentence": "First cold snap week (vs other days at the same temperature): about 34% more requests (95% range +19% to +51%)."
+        }
+      ]
+    },
+    {
+      "queue": "2. Housing Repairs & Conditions",
+      "coefficients": {
+        "intercept": 6.99757145,
+        "year_level": {
+          "2023": 0.0,
+          "2024": 0.0463505,
+          "2025": -0.02835186
+        },
+        "day_of_week": {
+          "Monday": 0.0,
+          "Tuesday": -0.0714738,
+          "Wednesday": -0.11994674,
+          "Thursday": -0.16375646,
+          "Friday": -0.2537829,
+          "Saturday": -0.98985592,
+          "Sunday": -1.07335908
+        },
+        "month": {
+          "January": 0.0,
+          "February": -0.08086134,
+          "March": -0.11852115,
+          "April": -0.05089084,
+          "May": -0.03967949,
+          "June": 0.11258031,
+          "July": 0.2275101,
+          "August": 0.20453172,
+          "September": 0.24348665,
+          "October": 0.28202704,
+          "November": 0.14098266,
+          "December": -0.05414291
+        },
+        "federal_holiday": -0.73595774,
+        "temp_max_c": -0.00443859,
+        "precipitation_mm": 0.00760962,
+        "precipitation_lag1_mm": 0.00352621,
+        "snowfall_cm": -0.02197503,
+        "first_cold_snap": -0.01723485
+      },
+      "recent_level_correction": 1.028,
+      "thresholds_daily_requests": {
+        "p50": 883.0,
+        "p75": 1064.5,
+        "p90": 1219.0
+      },
+      "mean_daily_requests_by_day_of_week": {
+        "Monday": 1072.5,
+        "Tuesday": 1054.6,
+        "Wednesday": 1005.4,
+        "Thursday": 953.9,
+        "Friday": 883.8,
+        "Saturday": 429.5,
+        "Sunday": 393.2
+      },
+      "test_mape": {
+        "model_pct": 15.15,
+        "naive_pct": 21.06,
+        "model_beats_naive": true,
+        "previous_trend_model_pct": 18.34,
+        "test_days_scored": 360
+      },
+      "days_above_p90_by_year": {
+        "2023": {
+          "days_above_p90": 44,
+          "clean_days": 365
+        },
+        "2024": {
+          "days_above_p90": 42,
+          "clean_days": 361
+        },
+        "2025": {
+          "days_above_p90": 23,
+          "clean_days": 365
+        }
+      },
+      "effects_plain_language": [
+        {
+          "factor": "Tuesday (vs Monday)",
+          "pct_change": -6.9,
+          "ci95_low": -11.04,
+          "ci95_high": -2.56,
+          "p_value": 0.00208,
+          "statistically_clear": true,
+          "sentence": "Tuesday (vs Monday): about 7% fewer requests (95% range -11% to -3%)."
+        },
+        {
+          "factor": "Wednesday (vs Monday)",
+          "pct_change": -11.3,
+          "ci95_low": -15.28,
+          "ci95_high": -7.14,
+          "p_value": 3.03e-07,
+          "statistically_clear": true,
+          "sentence": "Wednesday (vs Monday): about 11% fewer requests (95% range -15% to -7%)."
+        },
+        {
+          "factor": "Thursday (vs Monday)",
+          "pct_change": -15.11,
+          "ci95_low": -18.97,
+          "ci95_high": -11.06,
+          "p_value": 5.47e-12,
+          "statistically_clear": true,
+          "sentence": "Thursday (vs Monday): about 15% fewer requests (95% range -19% to -11%)."
+        },
+        {
+          "factor": "Friday (vs Monday)",
+          "pct_change": -22.41,
+          "ci95_low": -26.03,
+          "ci95_high": -18.63,
+          "p_value": 1.75e-25,
+          "statistically_clear": true,
+          "sentence": "Friday (vs Monday): about 22% fewer requests (95% range -26% to -19%)."
+        },
+        {
+          "factor": "Saturday (vs Monday)",
+          "pct_change": -62.84,
+          "ci95_low": -65.0,
+          "ci95_high": -60.54,
+          "p_value": 7.57e-229,
+          "statistically_clear": true,
+          "sentence": "Saturday (vs Monday): about 63% fewer requests (95% range -65% to -61%)."
+        },
+        {
+          "factor": "Sunday (vs Monday)",
+          "pct_change": -65.81,
+          "ci95_low": -67.86,
+          "ci95_high": -63.64,
+          "p_value": 1.82e-254,
+          "statistically_clear": true,
+          "sentence": "Sunday (vs Monday): about 66% fewer requests (95% range -68% to -64%)."
+        },
+        {
+          "factor": "Federal holiday (vs a normal day)",
+          "pct_change": -52.1,
+          "ci95_low": -56.7,
+          "ci95_high": -47.01,
+          "p_value": 2.71e-46,
+          "statistically_clear": true,
+          "sentence": "Federal holiday (vs a normal day): about 52% fewer requests (95% range -57% to -47%)."
+        },
+        {
+          "factor": "+10 mm rain the same day",
+          "pct_change": 7.91,
+          "ci95_low": 6.4,
+          "ci95_high": 9.44,
+          "p_value": 2.86e-26,
+          "statistically_clear": true,
+          "sentence": "+10 mm rain the same day: about 8% more requests (95% range +6% to +9%)."
+        },
+        {
+          "factor": "+10 mm rain the day before",
+          "pct_change": 3.59,
+          "ci95_low": 1.99,
+          "ci95_high": 5.21,
+          "p_value": 8.97e-06,
+          "statistically_clear": true,
+          "sentence": "+10 mm rain the day before: about 4% more requests (95% range +2% to +5%)."
+        },
+        {
+          "factor": "+1 cm snow",
+          "pct_change": -2.17,
+          "ci95_low": -4.08,
+          "ci95_high": -0.23,
+          "p_value": 0.0286,
+          "statistically_clear": true,
+          "sentence": "+1 cm snow: about 2% fewer requests (95% range -4% to -0%)."
+        },
+        {
+          "factor": "First cold snap week (vs other days at the same temperature)",
+          "pct_change": -1.71,
+          "ci95_low": -10.8,
+          "ci95_high": 8.31,
+          "p_value": 0.728,
+          "statistically_clear": false,
+          "sentence": "First cold snap week (vs other days at the same temperature): about 2% fewer requests (95% range -11% to +8%); not statistically clear (range includes no change)."
+        }
+      ]
+    },
+    {
+      "queue": "3. Noise",
+      "coefficients": {
+        "intercept": 4.56504786,
+        "year_level": {
+          "2023": 0.0,
+          "2024": 0.68398567,
+          "2025": 0.48817669
+        },
+        "day_of_week": {
+          "Monday": 0.0,
+          "Tuesday": -0.02139176,
+          "Wednesday": -0.02114171,
+          "Thursday": 0.02019756,
+          "Friday": 0.29978703,
+          "Saturday": 0.60408034,
+          "Sunday": 0.7175708
+        },
+        "month": {
+          "January": 0.0,
+          "February": 0.01464789,
+          "March": 0.11043387,
+          "April": 0.21166593,
+          "May": 0.30363104,
+          "June": 0.16122211,
+          "July": 0.08043208,
+          "August": -0.08576694,
+          "September": -0.01417311,
+          "October": 0.00909252,
+          "November": -0.12320597,
+          "December": 0.11232734
+        },
+        "federal_holiday": 0.60238428,
+        "temp_max_c": 0.01273603,
+        "precipitation_mm": -0.0075488,
+        "precipitation_lag1_mm": -0.00280374,
+        "snowfall_cm": 2.659e-05,
+        "first_cold_snap": -0.07375732
+      },
+      "recent_level_correction": 0.845,
+      "thresholds_daily_requests": {
+        "p50": 227.0,
+        "p75": 329.0,
+        "p90": 440.0
+      },
+      "mean_daily_requests_by_day_of_week": {
+        "Monday": 213.3,
+        "Tuesday": 192.1,
+        "Wednesday": 193.4,
+        "Thursday": 203.6,
+        "Friday": 263.6,
+        "Saturday": 349.7,
+        "Sunday": 394.0
+      },
+      "test_mape": {
+        "model_pct": 31.29,
+        "naive_pct": 33.48,
+        "model_beats_naive": true,
+        "previous_trend_model_pct": 151.54,
+        "test_days_scored": 365
+      },
+      "days_above_p90_by_year": {
+        "2023": {
+          "days_above_p90": 9,
+          "clean_days": 365
+        },
+        "2024": {
+          "days_above_p90": 63,
+          "clean_days": 366
+        },
+        "2025": {
+          "days_above_p90": 38,
+          "clean_days": 365
+        }
+      },
+      "effects_plain_language": [
+        {
+          "factor": "Tuesday (vs Monday)",
+          "pct_change": -2.12,
+          "ci95_low": -9.59,
+          "ci95_high": 5.98,
+          "p_value": 0.598,
+          "statistically_clear": false,
+          "sentence": "Tuesday (vs Monday): about 2% fewer requests (95% range -10% to +6%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Wednesday (vs Monday)",
+          "pct_change": -2.09,
+          "ci95_low": -9.5,
+          "ci95_high": 5.92,
+          "p_value": 0.598,
+          "statistically_clear": false,
+          "sentence": "Wednesday (vs Monday): about 2% fewer requests (95% range -10% to +6%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Thursday (vs Monday)",
+          "pct_change": 2.04,
+          "ci95_low": -5.56,
+          "ci95_high": 10.25,
+          "p_value": 0.609,
+          "statistically_clear": false,
+          "sentence": "Thursday (vs Monday): about 2% more requests (95% range -6% to +10%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Friday (vs Monday)",
+          "pct_change": 34.96,
+          "ci95_low": 25.36,
+          "ci95_high": 45.29,
+          "p_value": 1.65e-15,
+          "statistically_clear": true,
+          "sentence": "Friday (vs Monday): about 35% more requests (95% range +25% to +45%)."
+        },
+        {
+          "factor": "Saturday (vs Monday)",
+          "pct_change": 82.96,
+          "ci95_low": 70.51,
+          "ci95_high": 96.31,
+          "p_value": 2.35e-63,
+          "statistically_clear": true,
+          "sentence": "Saturday (vs Monday): about 83% more requests (95% range +71% to +96%)."
+        },
+        {
+          "factor": "Sunday (vs Monday)",
+          "pct_change": 104.94,
+          "ci95_low": 91.28,
+          "ci95_high": 119.58,
+          "p_value": 2.32e-92,
+          "statistically_clear": true,
+          "sentence": "Sunday (vs Monday): about 105% more requests (95% range +91% to +120%)."
+        },
+        {
+          "factor": "Federal holiday (vs a normal day)",
+          "pct_change": 82.65,
+          "ci95_low": 65.34,
+          "ci95_high": 101.76,
+          "p_value": 1.87e-32,
+          "statistically_clear": true,
+          "sentence": "Federal holiday (vs a normal day): about 83% more requests (95% range +65% to +102%)."
+        },
+        {
+          "factor": "+10 mm rain the same day",
+          "pct_change": -7.27,
+          "ci95_low": -9.55,
+          "ci95_high": -4.94,
+          "p_value": 2.63e-09,
+          "statistically_clear": true,
+          "sentence": "+10 mm rain the same day: about 7% fewer requests (95% range -10% to -5%)."
+        },
+        {
+          "factor": "+10 mm rain the day before",
+          "pct_change": -2.76,
+          "ci95_low": -4.97,
+          "ci95_high": -0.5,
+          "p_value": 0.0168,
+          "statistically_clear": true,
+          "sentence": "+10 mm rain the day before: about 3% fewer requests (95% range -5% to -0%)."
+        },
+        {
+          "factor": "+1 cm snow",
+          "pct_change": 0.0,
+          "ci95_low": -2.66,
+          "ci95_high": 2.74,
+          "p_value": 0.998,
+          "statistically_clear": false,
+          "sentence": "+1 cm snow: about 0% fewer requests (95% range -3% to +3%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "First cold snap week (vs other days at the same temperature)",
+          "pct_change": -7.11,
+          "ci95_low": -20.91,
+          "ci95_high": 9.1,
+          "p_value": 0.369,
+          "statistically_clear": false,
+          "sentence": "First cold snap week (vs other days at the same temperature): about 7% fewer requests (95% range -21% to +9%); not statistically clear (range includes no change)."
+        }
+      ]
+    },
+    {
+      "queue": "4. Parking & Vehicles",
+      "coefficients": {
+        "intercept": 6.61153674,
+        "year_level": {
+          "2023": 0.0,
+          "2024": -0.03822593,
+          "2025": -0.3310569
+        },
+        "day_of_week": {
+          "Monday": 0.0,
+          "Tuesday": -0.00395187,
+          "Wednesday": -0.05334932,
+          "Thursday": -0.02620859,
+          "Friday": -0.09666145,
+          "Saturday": -0.3974397,
+          "Sunday": -0.38194977
+        },
+        "month": {
+          "January": 0.0,
+          "February": 0.08524103,
+          "March": 0.1091464,
+          "April": 0.04466087,
+          "May": 0.07432874,
+          "June": 0.07914717,
+          "July": 0.03287892,
+          "August": -0.07986654,
+          "September": -0.04872134,
+          "October": -0.12727365,
+          "November": -0.13368857,
+          "December": -0.16342449
+        },
+        "federal_holiday": -0.30587666,
+        "temp_max_c": 0.00395101,
+        "precipitation_mm": -0.00121616,
+        "precipitation_lag1_mm": 0.00069122,
+        "snowfall_cm": -0.03272355,
+        "first_cold_snap": -0.02389244
+      },
+      "recent_level_correction": 0.684,
+      "thresholds_daily_requests": {
+        "p50": 659.5,
+        "p75": 757.0,
+        "p90": 812.0
+      },
+      "mean_daily_requests_by_day_of_week": {
+        "Monday": 682.3,
+        "Tuesday": 695.4,
+        "Wednesday": 664.6,
+        "Thursday": 682.4,
+        "Friday": 638.9,
+        "Saturday": 470.7,
+        "Sunday": 480.5
+      },
+      "test_mape": {
+        "model_pct": 53.04,
+        "naive_pct": 51.98,
+        "model_beats_naive": false,
+        "previous_trend_model_pct": 48.65,
+        "test_days_scored": 365
+      },
+      "days_above_p90_by_year": {
+        "2023": {
+          "days_above_p90": 57,
+          "clean_days": 365
+        },
+        "2024": {
+          "days_above_p90": 47,
+          "clean_days": 366
+        },
+        "2025": {
+          "days_above_p90": 5,
+          "clean_days": 365
+        }
+      },
+      "effects_plain_language": [
+        {
+          "factor": "Tuesday (vs Monday)",
+          "pct_change": -0.39,
+          "ci95_low": -4.17,
+          "ci95_high": 3.53,
+          "p_value": 0.841,
+          "statistically_clear": false,
+          "sentence": "Tuesday (vs Monday): about 0% fewer requests (95% range -4% to +4%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Wednesday (vs Monday)",
+          "pct_change": -5.2,
+          "ci95_low": -8.81,
+          "ci95_high": -1.43,
+          "p_value": 0.0072,
+          "statistically_clear": true,
+          "sentence": "Wednesday (vs Monday): about 5% fewer requests (95% range -9% to -1%)."
+        },
+        {
+          "factor": "Thursday (vs Monday)",
+          "pct_change": -2.59,
+          "ci95_low": -6.28,
+          "ci95_high": 1.25,
+          "p_value": 0.183,
+          "statistically_clear": false,
+          "sentence": "Thursday (vs Monday): about 3% fewer requests (95% range -6% to +1%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Friday (vs Monday)",
+          "pct_change": -9.21,
+          "ci95_low": -12.72,
+          "ci95_high": -5.56,
+          "p_value": 1.53e-06,
+          "statistically_clear": true,
+          "sentence": "Friday (vs Monday): about 9% fewer requests (95% range -13% to -6%)."
+        },
+        {
+          "factor": "Saturday (vs Monday)",
+          "pct_change": -32.8,
+          "ci95_low": -35.62,
+          "ci95_high": -29.84,
+          "p_value": 2.25e-73,
+          "statistically_clear": true,
+          "sentence": "Saturday (vs Monday): about 33% fewer requests (95% range -36% to -30%)."
+        },
+        {
+          "factor": "Sunday (vs Monday)",
+          "pct_change": -31.75,
+          "ci95_low": -34.6,
+          "ci95_high": -28.77,
+          "p_value": 8.17e-69,
+          "statistically_clear": true,
+          "sentence": "Sunday (vs Monday): about 32% fewer requests (95% range -35% to -29%)."
+        },
+        {
+          "factor": "Federal holiday (vs a normal day)",
+          "pct_change": -26.35,
+          "ci95_low": -31.45,
+          "ci95_high": -20.87,
+          "p_value": 6.83e-17,
+          "statistically_clear": true,
+          "sentence": "Federal holiday (vs a normal day): about 26% fewer requests (95% range -31% to -21%)."
+        },
+        {
+          "factor": "+10 mm rain the same day",
+          "pct_change": -1.21,
+          "ci95_low": -2.48,
+          "ci95_high": 0.08,
+          "p_value": 0.0661,
+          "statistically_clear": false,
+          "sentence": "+10 mm rain the same day: about 1% fewer requests (95% range -2% to +0%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "+10 mm rain the day before",
+          "pct_change": 0.69,
+          "ci95_low": -0.57,
+          "ci95_high": 1.97,
+          "p_value": 0.282,
+          "statistically_clear": false,
+          "sentence": "+10 mm rain the day before: about 1% more requests (95% range -1% to +2%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "+1 cm snow",
+          "pct_change": -3.22,
+          "ci95_low": -4.83,
+          "ci95_high": -1.58,
+          "p_value": 0.000136,
+          "statistically_clear": true,
+          "sentence": "+1 cm snow: about 3% fewer requests (95% range -5% to -2%)."
+        },
+        {
+          "factor": "First cold snap week (vs other days at the same temperature)",
+          "pct_change": -2.36,
+          "ci95_low": -10.67,
+          "ci95_high": 6.72,
+          "p_value": 0.599,
+          "statistically_clear": false,
+          "sentence": "First cold snap week (vs other days at the same temperature): about 2% fewer requests (95% range -11% to +7%); not statistically clear (range includes no change)."
+        }
+      ]
+    },
+    {
+      "queue": "5. Streets, Sidewalks & Trees",
+      "coefficients": {
+        "intercept": 5.16995104,
+        "year_level": {
+          "2023": 0.0,
+          "2024": 0.0927687,
+          "2025": 0.11610509
+        },
+        "day_of_week": {
+          "Monday": 0.0,
+          "Tuesday": -0.06094511,
+          "Wednesday": -0.10164662,
+          "Thursday": -0.09193063,
+          "Friday": -0.18535526,
+          "Saturday": -0.9782522,
+          "Sunday": -1.0252767
+        },
+        "month": {
+          "January": 0.0,
+          "February": -0.08848441,
+          "March": 0.03029952,
+          "April": 0.19378105,
+          "May": 0.41876717,
+          "June": 0.59275958,
+          "July": 0.60775068,
+          "August": 0.55006559,
+          "September": 0.44875035,
+          "October": 0.29807734,
+          "November": 0.01558709,
+          "December": 0.04492764
+        },
+        "federal_holiday": -0.59586965,
+        "temp_max_c": 0.00302434,
+        "precipitation_mm": 0.00111649,
+        "precipitation_lag1_mm": 0.00549384,
+        "snowfall_cm": 0.02252068,
+        "first_cold_snap": 0.10402082
+      },
+      "recent_level_correction": 1.146,
+      "thresholds_daily_requests": {
+        "p50": 188.0,
+        "p75": 282.0,
+        "p90": 351.5
+      },
+      "mean_daily_requests_by_day_of_week": {
+        "Monday": 261.6,
+        "Tuesday": 258.8,
+        "Wednesday": 246.0,
+        "Thursday": 247.5,
+        "Friday": 227.6,
+        "Saturday": 104.1,
+        "Sunday": 99.3
+      },
+      "test_mape": {
+        "model_pct": 21.09,
+        "naive_pct": 29.47,
+        "model_beats_naive": true,
+        "previous_trend_model_pct": 25.87,
+        "test_days_scored": 365
+      },
+      "days_above_p90_by_year": {
+        "2023": {
+          "days_above_p90": 22,
+          "clean_days": 365
+        },
+        "2024": {
+          "days_above_p90": 48,
+          "clean_days": 366
+        },
+        "2025": {
+          "days_above_p90": 40,
+          "clean_days": 365
+        }
+      },
+      "effects_plain_language": [
+        {
+          "factor": "Tuesday (vs Monday)",
+          "pct_change": -5.91,
+          "ci95_low": -11.56,
+          "ci95_high": 0.1,
+          "p_value": 0.0537,
+          "statistically_clear": false,
+          "sentence": "Tuesday (vs Monday): about 6% fewer requests (95% range -12% to +0%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Wednesday (vs Monday)",
+          "pct_change": -9.67,
+          "ci95_low": -15.14,
+          "ci95_high": -3.84,
+          "p_value": 0.00143,
+          "statistically_clear": true,
+          "sentence": "Wednesday (vs Monday): about 10% fewer requests (95% range -15% to -4%)."
+        },
+        {
+          "factor": "Thursday (vs Monday)",
+          "pct_change": -8.78,
+          "ci95_low": -14.3,
+          "ci95_high": -2.92,
+          "p_value": 0.00385,
+          "statistically_clear": true,
+          "sentence": "Thursday (vs Monday): about 9% fewer requests (95% range -14% to -3%)."
+        },
+        {
+          "factor": "Friday (vs Monday)",
+          "pct_change": -16.92,
+          "ci95_low": -22.06,
+          "ci95_high": -11.44,
+          "p_value": 1.32e-08,
+          "statistically_clear": true,
+          "sentence": "Friday (vs Monday): about 17% fewer requests (95% range -22% to -11%)."
+        },
+        {
+          "factor": "Saturday (vs Monday)",
+          "pct_change": -62.4,
+          "ci95_low": -65.35,
+          "ci95_high": -59.2,
+          "p_value": 7.55e-122,
+          "statistically_clear": true,
+          "sentence": "Saturday (vs Monday): about 62% fewer requests (95% range -65% to -59%)."
+        },
+        {
+          "factor": "Sunday (vs Monday)",
+          "pct_change": -64.13,
+          "ci95_low": -66.98,
+          "ci95_high": -61.03,
+          "p_value": 8.29e-130,
+          "statistically_clear": true,
+          "sentence": "Sunday (vs Monday): about 64% fewer requests (95% range -67% to -61%)."
+        },
+        {
+          "factor": "Federal holiday (vs a normal day)",
+          "pct_change": -44.89,
+          "ci95_low": -51.77,
+          "ci95_high": -37.04,
+          "p_value": 1.85e-18,
+          "statistically_clear": true,
+          "sentence": "Federal holiday (vs a normal day): about 45% fewer requests (95% range -52% to -37%)."
+        },
+        {
+          "factor": "+10 mm rain the same day",
+          "pct_change": 1.12,
+          "ci95_low": -1.05,
+          "ci95_high": 3.34,
+          "p_value": 0.314,
+          "statistically_clear": false,
+          "sentence": "+10 mm rain the same day: about 1% more requests (95% range -1% to +3%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "+10 mm rain the day before",
+          "pct_change": 5.65,
+          "ci95_low": 3.48,
+          "ci95_high": 7.86,
+          "p_value": 1.99e-07,
+          "statistically_clear": true,
+          "sentence": "+10 mm rain the day before: about 6% more requests (95% range +3% to +8%)."
+        },
+        {
+          "factor": "+1 cm snow",
+          "pct_change": 2.28,
+          "ci95_low": -0.27,
+          "ci95_high": 4.89,
+          "p_value": 0.08,
+          "statistically_clear": false,
+          "sentence": "+1 cm snow: about 2% more requests (95% range -0% to +5%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "First cold snap week (vs other days at the same temperature)",
+          "pct_change": 10.96,
+          "ci95_low": -3.9,
+          "ci95_high": 28.13,
+          "p_value": 0.156,
+          "statistically_clear": false,
+          "sentence": "First cold snap week (vs other days at the same temperature): about 11% more requests (95% range -4% to +28%); not statistically clear (range includes no change)."
+        }
+      ]
+    },
+    {
+      "queue": "6. Sanitation & Pests",
+      "coefficients": {
+        "intercept": 5.12895769,
+        "year_level": {
+          "2023": 0.0,
+          "2024": -0.10063898,
+          "2025": -0.06745981
+        },
+        "day_of_week": {
+          "Monday": 0.0,
+          "Tuesday": -0.042861,
+          "Wednesday": -0.11152589,
+          "Thursday": -0.06526419,
+          "Friday": -0.12103706,
+          "Saturday": -0.51815152,
+          "Sunday": -0.52554148
+        },
+        "month": {
+          "January": 0.0,
+          "February": -0.00491398,
+          "March": 0.06351084,
+          "April": 0.15240466,
+          "May": 0.15316911,
+          "June": 0.16963513,
+          "July": 0.2126691,
+          "August": 0.15350856,
+          "September": 0.17847346,
+          "October": 0.02400695,
+          "November": -0.03678553,
+          "December": 0.03278772
+        },
+        "federal_holiday": -0.62246716,
+        "temp_max_c": 0.01276665,
+        "precipitation_mm": -0.0062504,
+        "precipitation_lag1_mm": -0.00181512,
+        "snowfall_cm": -0.04070332,
+        "first_cold_snap": 0.03617376
+      },
+      "recent_level_correction": 1.034,
+      "thresholds_daily_requests": {
+        "p50": 175.5,
+        "p75": 226.0,
+        "p90": 262.5
+      },
+      "mean_daily_requests_by_day_of_week": {
+        "Monday": 205.4,
+        "Tuesday": 206.3,
+        "Wednesday": 192.8,
+        "Thursday": 200.7,
+        "Friday": 191.3,
+        "Saturday": 127.6,
+        "Sunday": 127.3
+      },
+      "test_mape": {
+        "model_pct": 23.03,
+        "naive_pct": 31.01,
+        "model_beats_naive": true,
+        "previous_trend_model_pct": 22.82,
+        "test_days_scored": 365
+      },
+      "days_above_p90_by_year": {
+        "2023": {
+          "days_above_p90": 59,
+          "clean_days": 365
+        },
+        "2024": {
+          "days_above_p90": 33,
+          "clean_days": 366
+        },
+        "2025": {
+          "days_above_p90": 18,
+          "clean_days": 365
+        }
+      },
+      "effects_plain_language": [
+        {
+          "factor": "Tuesday (vs Monday)",
+          "pct_change": -4.2,
+          "ci95_low": -8.11,
+          "ci95_high": -0.11,
+          "p_value": 0.0441,
+          "statistically_clear": true,
+          "sentence": "Tuesday (vs Monday): about 4% fewer requests (95% range -8% to -0%)."
+        },
+        {
+          "factor": "Wednesday (vs Monday)",
+          "pct_change": -10.55,
+          "ci95_low": -14.26,
+          "ci95_high": -6.68,
+          "p_value": 2.48e-07,
+          "statistically_clear": true,
+          "sentence": "Wednesday (vs Monday): about 11% fewer requests (95% range -14% to -7%)."
+        },
+        {
+          "factor": "Thursday (vs Monday)",
+          "pct_change": -6.32,
+          "ci95_low": -10.16,
+          "ci95_high": -2.31,
+          "p_value": 0.00227,
+          "statistically_clear": true,
+          "sentence": "Thursday (vs Monday): about 6% fewer requests (95% range -10% to -2%)."
+        },
+        {
+          "factor": "Friday (vs Monday)",
+          "pct_change": -11.4,
+          "ci95_low": -15.09,
+          "ci95_high": -7.55,
+          "p_value": 2.46e-08,
+          "statistically_clear": true,
+          "sentence": "Friday (vs Monday): about 11% fewer requests (95% range -15% to -8%)."
+        },
+        {
+          "factor": "Saturday (vs Monday)",
+          "pct_change": -40.44,
+          "ci95_low": -43.22,
+          "ci95_high": -37.52,
+          "p_value": 3.36e-100,
+          "statistically_clear": true,
+          "sentence": "Saturday (vs Monday): about 40% fewer requests (95% range -43% to -38%)."
+        },
+        {
+          "factor": "Sunday (vs Monday)",
+          "pct_change": -40.88,
+          "ci95_low": -43.63,
+          "ci95_high": -37.98,
+          "p_value": 3.32e-103,
+          "statistically_clear": true,
+          "sentence": "Sunday (vs Monday): about 41% fewer requests (95% range -44% to -38%)."
+        },
+        {
+          "factor": "Federal holiday (vs a normal day)",
+          "pct_change": -46.34,
+          "ci95_low": -50.99,
+          "ci95_high": -41.24,
+          "p_value": 3.13e-41,
+          "statistically_clear": true,
+          "sentence": "Federal holiday (vs a normal day): about 46% fewer requests (95% range -51% to -41%)."
+        },
+        {
+          "factor": "+10 mm rain the same day",
+          "pct_change": -6.06,
+          "ci95_low": -7.52,
+          "ci95_high": -4.57,
+          "p_value": 6.61e-15,
+          "statistically_clear": true,
+          "sentence": "+10 mm rain the same day: about 6% fewer requests (95% range -8% to -5%)."
+        },
+        {
+          "factor": "+10 mm rain the day before",
+          "pct_change": -1.8,
+          "ci95_low": -3.23,
+          "ci95_high": -0.34,
+          "p_value": 0.0157,
+          "statistically_clear": true,
+          "sentence": "+10 mm rain the day before: about 2% fewer requests (95% range -3% to -0%)."
+        },
+        {
+          "factor": "+1 cm snow",
+          "pct_change": -3.99,
+          "ci95_low": -6.19,
+          "ci95_high": -1.74,
+          "p_value": 0.000572,
+          "statistically_clear": true,
+          "sentence": "+1 cm snow: about 4% fewer requests (95% range -6% to -2%)."
+        },
+        {
+          "factor": "First cold snap week (vs other days at the same temperature)",
+          "pct_change": 3.68,
+          "ci95_low": -5.81,
+          "ci95_high": 14.13,
+          "p_value": 0.46,
+          "statistically_clear": false,
+          "sentence": "First cold snap week (vs other days at the same temperature): about 4% more requests (95% range -6% to +14%); not statistically clear (range includes no change)."
+        }
+      ]
+    },
+    {
+      "queue": "7. Water & Sewer",
+      "coefficients": {
+        "intercept": 4.96174084,
+        "year_level": {
+          "2023": 0.0,
+          "2024": 0.02715457,
+          "2025": 0.1265231
+        },
+        "day_of_week": {
+          "Monday": 0.0,
+          "Tuesday": 0.00809693,
+          "Wednesday": -0.01367418,
+          "Thursday": -0.0070771,
+          "Friday": 0.01517829,
+          "Saturday": -0.51360127,
+          "Sunday": -0.59298689
+        },
+        "month": {
+          "January": 0.0,
+          "February": -0.12054944,
+          "March": -0.37732938,
+          "April": -0.42890411,
+          "May": -0.4275096,
+          "June": -0.06642393,
+          "July": 0.03843788,
+          "August": -0.29156244,
+          "September": -0.30532486,
+          "October": -0.28168339,
+          "November": -0.33467348,
+          "December": -0.19610995
+        },
+        "federal_holiday": -0.55248619,
+        "temp_max_c": 0.01696231,
+        "precipitation_mm": 0.01967282,
+        "precipitation_lag1_mm": 0.0003192,
+        "snowfall_cm": -0.05234985,
+        "first_cold_snap": 0.33575289
+      },
+      "recent_level_correction": 1.012,
+      "thresholds_daily_requests": {
+        "p50": 138.0,
+        "p75": 172.0,
+        "p90": 242.0
+      },
+      "mean_daily_requests_by_day_of_week": {
+        "Monday": 174.1,
+        "Tuesday": 177.6,
+        "Wednesday": 176.3,
+        "Thursday": 177.1,
+        "Friday": 182.6,
+        "Saturday": 109.6,
+        "Sunday": 99.1
+      },
+      "test_mape": {
+        "model_pct": 27.99,
+        "naive_pct": 33.69,
+        "model_beats_naive": true,
+        "previous_trend_model_pct": 29.0,
+        "test_days_scored": 365
+      },
+      "days_above_p90_by_year": {
+        "2023": {
+          "days_above_p90": 33,
+          "clean_days": 365
+        },
+        "2024": {
+          "days_above_p90": 41,
+          "clean_days": 366
+        },
+        "2025": {
+          "days_above_p90": 35,
+          "clean_days": 365
+        }
+      },
+      "effects_plain_language": [
+        {
+          "factor": "Tuesday (vs Monday)",
+          "pct_change": 0.81,
+          "ci95_low": -8.81,
+          "ci95_high": 11.45,
+          "p_value": 0.874,
+          "statistically_clear": false,
+          "sentence": "Tuesday (vs Monday): about 1% more requests (95% range -9% to +11%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Wednesday (vs Monday)",
+          "pct_change": -1.36,
+          "ci95_low": -10.76,
+          "ci95_high": 9.04,
+          "p_value": 0.789,
+          "statistically_clear": false,
+          "sentence": "Wednesday (vs Monday): about 1% fewer requests (95% range -11% to +9%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Thursday (vs Monday)",
+          "pct_change": -0.71,
+          "ci95_low": -10.15,
+          "ci95_high": 9.73,
+          "p_value": 0.89,
+          "statistically_clear": false,
+          "sentence": "Thursday (vs Monday): about 1% fewer requests (95% range -10% to +10%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Friday (vs Monday)",
+          "pct_change": 1.53,
+          "ci95_low": -8.1,
+          "ci95_high": 12.17,
+          "p_value": 0.765,
+          "statistically_clear": false,
+          "sentence": "Friday (vs Monday): about 2% more requests (95% range -8% to +12%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Saturday (vs Monday)",
+          "pct_change": -40.17,
+          "ci95_low": -46.65,
+          "ci95_high": -32.89,
+          "p_value": 1.71e-18,
+          "statistically_clear": true,
+          "sentence": "Saturday (vs Monday): about 40% fewer requests (95% range -47% to -33%)."
+        },
+        {
+          "factor": "Sunday (vs Monday)",
+          "pct_change": -44.73,
+          "ci95_low": -50.89,
+          "ci95_high": -37.8,
+          "p_value": 7.56e-23,
+          "statistically_clear": true,
+          "sentence": "Sunday (vs Monday): about 45% fewer requests (95% range -51% to -38%)."
+        },
+        {
+          "factor": "Federal holiday (vs a normal day)",
+          "pct_change": -42.45,
+          "ci95_low": -53.1,
+          "ci95_high": -29.37,
+          "p_value": 1.22e-07,
+          "statistically_clear": true,
+          "sentence": "Federal holiday (vs a normal day): about 42% fewer requests (95% range -53% to -29%)."
+        },
+        {
+          "factor": "+10 mm rain the same day",
+          "pct_change": 21.74,
+          "ci95_low": 18.98,
+          "ci95_high": 24.57,
+          "p_value": 3.1e-63,
+          "statistically_clear": true,
+          "sentence": "+10 mm rain the same day: about 22% more requests (95% range +19% to +25%)."
+        },
+        {
+          "factor": "+10 mm rain the day before",
+          "pct_change": 0.32,
+          "ci95_low": -3.03,
+          "ci95_high": 3.78,
+          "p_value": 0.854,
+          "statistically_clear": false,
+          "sentence": "+10 mm rain the day before: about 0% more requests (95% range -3% to +4%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "+1 cm snow",
+          "pct_change": -5.1,
+          "ci95_low": -9.46,
+          "ci95_high": -0.53,
+          "p_value": 0.0291,
+          "statistically_clear": true,
+          "sentence": "+1 cm snow: about 5% fewer requests (95% range -9% to -1%)."
+        },
+        {
+          "factor": "First cold snap week (vs other days at the same temperature)",
+          "pct_change": 39.9,
+          "ci95_low": 14.83,
+          "ci95_high": 70.44,
+          "p_value": 0.00086,
+          "statistically_clear": true,
+          "sentence": "First cold snap week (vs other days at the same temperature): about 40% more requests (95% range +15% to +70%)."
+        }
+      ]
+    },
+    {
+      "queue": "8. Other / General",
+      "coefficients": {
+        "intercept": 5.54160667,
+        "year_level": {
+          "2023": 0.0,
+          "2024": -0.04863033,
+          "2025": -0.08633188
+        },
+        "day_of_week": {
+          "Monday": 0.0,
+          "Tuesday": -0.01717863,
+          "Wednesday": -0.03660831,
+          "Thursday": -0.02478009,
+          "Friday": -0.06501154,
+          "Saturday": -0.44846918,
+          "Sunday": -0.61417602
+        },
+        "month": {
+          "January": 0.0,
+          "February": -0.02747993,
+          "March": 0.0122258,
+          "April": 0.06571313,
+          "May": 0.13866002,
+          "June": 0.12324597,
+          "July": 0.0917301,
+          "August": 0.09180723,
+          "September": 0.16707765,
+          "October": 0.16695387,
+          "November": 0.11369848,
+          "December": 0.00646879
+        },
+        "federal_holiday": -0.5095113,
+        "temp_max_c": 0.01166518,
+        "precipitation_mm": -0.00335807,
+        "precipitation_lag1_mm": -0.00102667,
+        "snowfall_cm": -0.00952073,
+        "first_cold_snap": -0.0046144
+      },
+      "recent_level_correction": 1.012,
+      "thresholds_daily_requests": {
+        "p50": 272.0,
+        "p75": 340.0,
+        "p90": 378.0
+      },
+      "mean_daily_requests_by_day_of_week": {
+        "Monday": 307.6,
+        "Tuesday": 316.2,
+        "Wednesday": 309.9,
+        "Thursday": 311.8,
+        "Friday": 301.8,
+        "Saturday": 204.9,
+        "Sunday": 174.2
+      },
+      "test_mape": {
+        "model_pct": 10.44,
+        "naive_pct": 15.46,
+        "model_beats_naive": true,
+        "previous_trend_model_pct": 9.78,
+        "test_days_scored": 365
+      },
+      "days_above_p90_by_year": {
+        "2023": {
+          "days_above_p90": 61,
+          "clean_days": 365
+        },
+        "2024": {
+          "days_above_p90": 33,
+          "clean_days": 366
+        },
+        "2025": {
+          "days_above_p90": 14,
+          "clean_days": 365
+        }
+      },
+      "effects_plain_language": [
+        {
+          "factor": "Tuesday (vs Monday)",
+          "pct_change": -1.7,
+          "ci95_low": -4.26,
+          "ci95_high": 0.93,
+          "p_value": 0.202,
+          "statistically_clear": false,
+          "sentence": "Tuesday (vs Monday): about 2% fewer requests (95% range -4% to +1%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Wednesday (vs Monday)",
+          "pct_change": -3.59,
+          "ci95_low": -6.11,
+          "ci95_high": -1.01,
+          "p_value": 0.00667,
+          "statistically_clear": true,
+          "sentence": "Wednesday (vs Monday): about 4% fewer requests (95% range -6% to -1%)."
+        },
+        {
+          "factor": "Thursday (vs Monday)",
+          "pct_change": -2.45,
+          "ci95_low": -4.99,
+          "ci95_high": 0.16,
+          "p_value": 0.0655,
+          "statistically_clear": false,
+          "sentence": "Thursday (vs Monday): about 2% fewer requests (95% range -5% to +0%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "Friday (vs Monday)",
+          "pct_change": -6.29,
+          "ci95_low": -8.76,
+          "ci95_high": -3.76,
+          "p_value": 1.79e-06,
+          "statistically_clear": true,
+          "sentence": "Friday (vs Monday): about 6% fewer requests (95% range -9% to -4%)."
+        },
+        {
+          "factor": "Saturday (vs Monday)",
+          "pct_change": -36.14,
+          "ci95_low": -38.01,
+          "ci95_high": -34.21,
+          "p_value": 5.07e-192,
+          "statistically_clear": true,
+          "sentence": "Saturday (vs Monday): about 36% fewer requests (95% range -38% to -34%)."
+        },
+        {
+          "factor": "Sunday (vs Monday)",
+          "pct_change": -45.89,
+          "ci95_low": -47.55,
+          "ci95_high": -44.18,
+          "p_value": 0.0,
+          "statistically_clear": true,
+          "sentence": "Sunday (vs Monday): about 46% fewer requests (95% range -48% to -44%)."
+        },
+        {
+          "factor": "Federal holiday (vs a normal day)",
+          "pct_change": -39.92,
+          "ci95_low": -43.05,
+          "ci95_high": -36.62,
+          "p_value": 6.97e-78,
+          "statistically_clear": true,
+          "sentence": "Federal holiday (vs a normal day): about 40% fewer requests (95% range -43% to -37%)."
+        },
+        {
+          "factor": "+10 mm rain the same day",
+          "pct_change": -3.3,
+          "ci95_low": -4.2,
+          "ci95_high": -2.39,
+          "p_value": 2.02e-12,
+          "statistically_clear": true,
+          "sentence": "+10 mm rain the same day: about 3% fewer requests (95% range -4% to -2%)."
+        },
+        {
+          "factor": "+10 mm rain the day before",
+          "pct_change": -1.02,
+          "ci95_low": -1.92,
+          "ci95_high": -0.11,
+          "p_value": 0.0274,
+          "statistically_clear": true,
+          "sentence": "+10 mm rain the day before: about 1% fewer requests (95% range -2% to -0%)."
+        },
+        {
+          "factor": "+1 cm snow",
+          "pct_change": -0.95,
+          "ci95_low": -2.13,
+          "ci95_high": 0.25,
+          "p_value": 0.121,
+          "statistically_clear": false,
+          "sentence": "+1 cm snow: about 1% fewer requests (95% range -2% to +0%); not statistically clear (range includes no change)."
+        },
+        {
+          "factor": "First cold snap week (vs other days at the same temperature)",
+          "pct_change": -0.46,
+          "ci95_low": -5.92,
+          "ci95_high": 5.31,
+          "p_value": 0.873,
+          "statistically_clear": false,
+          "sentence": "First cold snap week (vs other days at the same temperature): about 0% fewer requests (95% range -6% to +5%); not statistically clear (range includes no change)."
+        }
+      ]
+    }
+  ],
+  "days_above_p90_facts": {
+    "what_this_is": "Days on which a queue's actual phone requests were above its own p90 (the threshold the tool uses for Surge), from clean days 2023-2025. 'Surge days' in a question about the past means this.",
+    "totals_are_equal_by_construction": "Each queue's p90 is computed over the same 2023-2025 days it is counted on, so by construction about 10% of every queue's days are above it: the 3-year totals are 108-110 days for every queue (small differences come only from ties at the p90 value and from excluded data-gap days). The totals therefore cannot show which queue has the most surge days overall.",
+    "per_year_leader": {
+      "2023": {
+        "queues": [
+          "8. Other / General"
+        ],
+        "days_above_p90": 61,
+        "tie": false,
+        "ranking": [
+          {
+            "queue": "8. Other / General",
+            "days_above_p90": 61
+          },
+          {
+            "queue": "6. Sanitation & Pests",
+            "days_above_p90": 59
+          },
+          {
+            "queue": "4. Parking & Vehicles",
+            "days_above_p90": 57
+          },
+          {
+            "queue": "2. Housing Repairs & Conditions",
+            "days_above_p90": 44
+          },
+          {
+            "queue": "7. Water & Sewer",
+            "days_above_p90": 33
+          },
+          {
+            "queue": "5. Streets, Sidewalks & Trees",
+            "days_above_p90": 22
+          },
+          {
+            "queue": "1. Heat & Hot Water",
+            "days_above_p90": 18
+          },
+          {
+            "queue": "3. Noise",
+            "days_above_p90": 9
+          }
+        ],
+        "sentence": "2023: 8. Other / General had the most days above its own p90 (61 days)."
+      },
+      "2024": {
+        "queues": [
+          "3. Noise"
+        ],
+        "days_above_p90": 63,
+        "tie": false,
+        "ranking": [
+          {
+            "queue": "3. Noise",
+            "days_above_p90": 63
+          },
+          {
+            "queue": "5. Streets, Sidewalks & Trees",
+            "days_above_p90": 48
+          },
+          {
+            "queue": "4. Parking & Vehicles",
+            "days_above_p90": 47
+          },
+          {
+            "queue": "1. Heat & Hot Water",
+            "days_above_p90": 44
+          },
+          {
+            "queue": "2. Housing Repairs & Conditions",
+            "days_above_p90": 42
+          },
+          {
+            "queue": "7. Water & Sewer",
+            "days_above_p90": 41
+          },
+          {
+            "queue": "6. Sanitation & Pests",
+            "days_above_p90": 33
+          },
+          {
+            "queue": "8. Other / General",
+            "days_above_p90": 33
+          }
+        ],
+        "sentence": "2024: 3. Noise had the most days above its own p90 (63 days)."
+      },
+      "2025": {
+        "queues": [
+          "1. Heat & Hot Water"
+        ],
+        "days_above_p90": 47,
+        "tie": false,
+        "ranking": [
+          {
+            "queue": "1. Heat & Hot Water",
+            "days_above_p90": 47
+          },
+          {
+            "queue": "5. Streets, Sidewalks & Trees",
+            "days_above_p90": 40
+          },
+          {
+            "queue": "3. Noise",
+            "days_above_p90": 38
+          },
+          {
+            "queue": "7. Water & Sewer",
+            "days_above_p90": 35
+          },
+          {
+            "queue": "2. Housing Repairs & Conditions",
+            "days_above_p90": 23
+          },
+          {
+            "queue": "6. Sanitation & Pests",
+            "days_above_p90": 18
+          },
+          {
+            "queue": "8. Other / General",
+            "days_above_p90": 14
+          },
+          {
+            "queue": "4. Parking & Vehicles",
+            "days_above_p90": 5
+          }
+        ],
+        "sentence": "2025: 1. Heat & Hot Water had the most days above its own p90 (47 days)."
+      }
+    },
+    "per_queue": {
+      "1. Heat & Hot Water": {
+        "by_year": {
+          "2023": 18,
+          "2024": 44,
+          "2025": 47
+        },
+        "total_2023_2025": 109,
+        "clean_days_2023_2025": 1091,
+        "share_of_clean_days_pct": 10.0,
+        "pattern_2023_2025": "rose every year",
+        "sentence": "1. Heat & Hot Water: 18 / 44 / 47 days above p90 in 2023 / 2024 / 2025 (rose every year); 109 over the three years, 10.0% of its clean days, which is about 10% by construction."
+      },
+      "2. Housing Repairs & Conditions": {
+        "by_year": {
+          "2023": 44,
+          "2024": 42,
+          "2025": 23
+        },
+        "total_2023_2025": 109,
+        "clean_days_2023_2025": 1091,
+        "share_of_clean_days_pct": 10.0,
+        "pattern_2023_2025": "fell every year",
+        "sentence": "2. Housing Repairs & Conditions: 44 / 42 / 23 days above p90 in 2023 / 2024 / 2025 (fell every year); 109 over the three years, 10.0% of its clean days, which is about 10% by construction."
+      },
+      "3. Noise": {
+        "by_year": {
+          "2023": 9,
+          "2024": 63,
+          "2025": 38
+        },
+        "total_2023_2025": 110,
+        "clean_days_2023_2025": 1096,
+        "share_of_clean_days_pct": 10.0,
+        "pattern_2023_2025": "rose then fell (peak 2024)",
+        "sentence": "3. Noise: 9 / 63 / 38 days above p90 in 2023 / 2024 / 2025 (rose then fell (peak 2024)); 110 over the three years, 10.0% of its clean days, which is about 10% by construction."
+      },
+      "4. Parking & Vehicles": {
+        "by_year": {
+          "2023": 57,
+          "2024": 47,
+          "2025": 5
+        },
+        "total_2023_2025": 109,
+        "clean_days_2023_2025": 1096,
+        "share_of_clean_days_pct": 9.9,
+        "pattern_2023_2025": "fell every year",
+        "sentence": "4. Parking & Vehicles: 57 / 47 / 5 days above p90 in 2023 / 2024 / 2025 (fell every year); 109 over the three years, 9.9% of its clean days, which is about 10% by construction."
+      },
+      "5. Streets, Sidewalks & Trees": {
+        "by_year": {
+          "2023": 22,
+          "2024": 48,
+          "2025": 40
+        },
+        "total_2023_2025": 110,
+        "clean_days_2023_2025": 1096,
+        "share_of_clean_days_pct": 10.0,
+        "pattern_2023_2025": "rose then fell (peak 2024)",
+        "sentence": "5. Streets, Sidewalks & Trees: 22 / 48 / 40 days above p90 in 2023 / 2024 / 2025 (rose then fell (peak 2024)); 110 over the three years, 10.0% of its clean days, which is about 10% by construction."
+      },
+      "6. Sanitation & Pests": {
+        "by_year": {
+          "2023": 59,
+          "2024": 33,
+          "2025": 18
+        },
+        "total_2023_2025": 110,
+        "clean_days_2023_2025": 1096,
+        "share_of_clean_days_pct": 10.0,
+        "pattern_2023_2025": "fell every year",
+        "sentence": "6. Sanitation & Pests: 59 / 33 / 18 days above p90 in 2023 / 2024 / 2025 (fell every year); 110 over the three years, 10.0% of its clean days, which is about 10% by construction."
+      },
+      "7. Water & Sewer": {
+        "by_year": {
+          "2023": 33,
+          "2024": 41,
+          "2025": 35
+        },
+        "total_2023_2025": 109,
+        "clean_days_2023_2025": 1096,
+        "share_of_clean_days_pct": 9.9,
+        "pattern_2023_2025": "rose then fell (peak 2024)",
+        "sentence": "7. Water & Sewer: 33 / 41 / 35 days above p90 in 2023 / 2024 / 2025 (rose then fell (peak 2024)); 109 over the three years, 9.9% of its clean days, which is about 10% by construction."
+      },
+      "8. Other / General": {
+        "by_year": {
+          "2023": 61,
+          "2024": 33,
+          "2025": 14
+        },
+        "total_2023_2025": 108,
+        "clean_days_2023_2025": 1096,
+        "share_of_clean_days_pct": 9.9,
+        "pattern_2023_2025": "fell every year",
+        "sentence": "8. Other / General: 61 / 33 / 14 days above p90 in 2023 / 2024 / 2025 (fell every year); 108 over the three years, 9.9% of its clean days, which is about 10% by construction."
+      }
+    },
+    "rose_every_year": [
+      "1. Heat & Hot Water"
+    ],
+    "fell_every_year": [
+      "2. Housing Repairs & Conditions",
+      "4. Parking & Vehicles",
+      "6. Sanitation & Pests",
+      "8. Other / General"
+    ],
+    "answer_if_asked_most_surge_days_overall": "Each queue's p90 is computed over the same 2023-2025 days it is counted on, so by construction about 10% of every queue's days are above it: the 3-year totals are 108-110 days for every queue (small differences come only from ties at the p90 value and from excluded data-gap days). The totals therefore cannot show which queue has the most surge days overall. What the data can show: per-year leaders - 2023: 8. Other / General had the most days above its own p90 (61 days). 2024: 3. Noise had the most days above its own p90 (63 days). 2025: 1. Heat & Hot Water had the most days above its own p90 (47 days). Rose every year: 1. Heat & Hot Water. Fell every year: 2. Housing Repairs & Conditions, 4. Parking & Vehicles, 6. Sanitation & Pests and 8. Other / General.",
+    "caveat": "Three years is too short to call a long-term trend. Counts compare each queue with its OWN busiest 10% of days, not with other queues' volumes."
+  }
+}
